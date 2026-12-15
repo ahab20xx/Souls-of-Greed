@@ -41,6 +41,21 @@ function Test-Game113c {
     return $true
 }
 
+# Where the player's own Diablo II is installed: the game's registry entry, else the default folder.
+function Get-D2Install {
+    $paths = @()
+    foreach ($k in $D2Key, 'HKLM:\SOFTWARE\WOW6432Node\Blizzard Entertainment\Diablo II', 'HKLM:\SOFTWARE\Blizzard Entertainment\Diablo II') {
+        $v = (Get-ItemProperty $k -Name 'InstallPath' -ErrorAction SilentlyContinue).InstallPath
+        if ($v) { $paths += $v.TrimEnd('\') }
+    }
+    $paths += "${env:ProgramFiles(x86)}\Diablo II"
+    foreach ($p in $paths) {
+        if ($p -and ($p.TrimEnd('\') -ne $Dir.TrimEnd('\')) -and (Test-Path (Join-Path $p 'd2data.mpq')) -and (Test-Path (Join-Path $p 'd2exp.mpq'))) { return $p }
+    }
+    return $null
+}
+$D2Install = Get-D2Install
+
 function Find-First($paths) {
     foreach ($p in $paths) { if ($p -and (Test-Path $p)) { return $p } }
     return $null
@@ -49,8 +64,8 @@ function Find-First($paths) {
 # Turns a 1.14 copy into 1.13c from the player's own D2SE and Project Diablo 2 installs.
 function Convert-To113c {
     $pf = "${env:ProgramFiles(x86)}\Diablo II"
-    $core = Find-First @("$Dir\D2SE\CORES\1.13c", "$pf\D2SE\CORES\1.13c")
-    $exe  = Find-First @("$Dir\ProjectD2\Game.exe", "$pf\ProjectD2\Game.exe")
+    $core = Find-First @("$Dir\D2SE\CORES\1.13c", "$D2Install\D2SE\CORES\1.13c", "$pf\D2SE\CORES\1.13c")
+    $exe  = Find-First @("$Dir\ProjectD2\Game.exe", "$D2Install\ProjectD2\Game.exe", "$pf\ProjectD2\Game.exe")
     if (-not $core -or -not $exe) {
         Stop-Setup ("This folder is not Diablo II 1.13c yet, and I could not find the files to fix it.`n" +
             $(if (-not $core) { "  Missing: D2SE 2.2.0 (the folder D2SE\CORES\1.13c). See README step 2.`n" } else { '' }) +
@@ -100,11 +115,13 @@ function Set-RegistryValue($key, $name, $value, $type) {
 }
 
 function Install-Settings {
-    # Glide renderer (Sven's wrapper from D2SE), fullscreen at desktop resolution with vsync.
+    # Glide renderer (Sven's wrapper from D2SE), fullscreen at desktop resolution with vsync,
     Set-RegistryValue $VideoKey 'Render' 3 'DWord'
     Set-RegistryValue $GlideKey 'windowed' 0 'DWord'
     Set-RegistryValue $GlideKey 'desktopresolution' 1 'DWord'
     Set-RegistryValue $GlideKey 'vsync' 1 'DWord'
+    # Keep aspect ratio off: the 800x600 picture fills a widescreen monitor (the developer's setup).
+    Set-RegistryValue $GlideKey 'aspectratio' 0 'DWord'
     # Characters are saved next to the mod's own save files, in this folder's Save.
     $save = Join-Path $Dir 'Save'
     New-Item -ItemType Directory -Force $save | Out-Null
@@ -135,17 +152,52 @@ function Assert-GameClosed {
 }
 
 function Assert-GameFolder {
-    if (-not (Test-Path (Join-Path $Dir 'd2data.mpq')) -or -not (Test-Path (Join-Path $Dir 'd2exp.mpq'))) {
-        Stop-Setup ("This file has to be inside your Souls of Greed game folder (a copy of your Diablo II folder,`n" +
-                    "with d2data.mpq and d2exp.mpq in it). See README step 4.")
-    }
     $pf = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
     foreach ($p in $pf) {
         if ($Dir.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) {
-            Stop-Setup ("This folder is inside Program Files. Copy your whole Diablo II folder to your Desktop,`n" +
-                        "rename it Souls of Greed, and run this from there. See README step 4.")
+            Stop-Setup ("This folder is inside Program Files. Unzip Souls of Greed into a new folder on your Desktop`n" +
+                        "and run this from there. See README step 4.")
         }
     }
+    if ((Test-Path (Join-Path $Dir 'd2data.mpq')) -and (Test-Path (Join-Path $Dir 'd2exp.mpq'))) { return }
+    # First run in an empty folder: copy the player's own game files here (the files in the
+    # Diablo II folder itself, about 2 GB; its subfolders such as Save are left where they are).
+    if (-not $D2Install) {
+        Stop-Setup ("I could not find your Diablo II + Lord of Destruction install. Install both from your Blizzard`n" +
+                    "account first (README step 1), then run this again.")
+    }
+    $files = Get-ChildItem $D2Install -File
+    $mb = [math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB)
+    Say ''
+    Say "Found your Diablo II in $D2Install" 'Yellow'
+    Say "I'll copy its game files ($mb MB) into this folder, so Souls of Greed runs from its own copy"
+    Say 'and your normal Diablo II stays as it is.'
+    if (-not (Ask 'Copy the game files here now?')) { Stop-Setup 'Nothing was changed.' }
+    $free = (Get-PSDrive -Name $Dir.Substring(0, 1)).Free
+    if ($free -lt ($mb + 200) * 1MB) { Stop-Setup "Not enough free disk space: this needs about $($mb + 200) MB, and the drive has $([math]::Round($free / 1MB)) MB free." }
+    $n = 0
+    foreach ($f in $files) {
+        $n++
+        Write-Progress -Activity 'Copying Diablo II files' -Status $f.Name -PercentComplete ($n * 100 / $files.Count)
+        if (-not (Test-Path (Join-Path $Dir $f.Name))) { Copy-Item $f.FullName $Dir }
+    }
+    Write-Progress -Activity 'Copying Diablo II files' -Completed
+    Say 'Game files copied.' 'Green'
+}
+
+function New-DesktopShortcut {
+    $launcher = Join-Path $Dir 'SoulsLauncher.exe'
+    if (-not (Test-Path $launcher)) { return }
+    $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Souls of Greed.lnk'
+    if (Test-Path $link) { return }
+    $sh = New-Object -ComObject WScript.Shell
+    $sc = $sh.CreateShortcut($link)
+    $sc.TargetPath = $launcher
+    $sc.WorkingDirectory = $Dir
+    $game = Join-Path $Dir 'Game.exe'
+    if (Test-Path $game) { $sc.IconLocation = "$game,0" }
+    $sc.Save()
+    Say 'Made a "Souls of Greed" shortcut on your Desktop.' 'Green'
 }
 
 # ---------------------------------------------------------------- uninstall
@@ -253,11 +305,12 @@ try {
 }
 
 Install-Settings
+New-DesktopShortcut
 if (-not (Test-Path (Join-Path $Dir 'glide3x.dll'))) {
     Say 'Note: glide3x.dll (the Glide wrapper from D2SE) is not in this folder. See README step 6.' 'Yellow'
 }
 Say ''
 if ($firstInstall) { Say "Souls of Greed $($release.tag_name) is installed." 'Green' }
 else { Say "Updated from $current to $($release.tag_name)." 'Green' }
-Say 'Start the game with Play Mod.bat. Run this file again whenever there is an update.'
+Say 'Start the game with the Souls of Greed shortcut (or Play Mod.bat). Run this file again whenever there is an update.'
 Read-Host 'Press Enter to close'

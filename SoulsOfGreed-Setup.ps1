@@ -1,11 +1,12 @@
 # Souls of Greed - install, update and uninstall.
 # Started by "Install or Update Souls of Greed.bat" and "Uninstall Souls of Greed.bat".
 # It works on the folder it sits in, which must be a copy of a Diablo II + LoD folder.
-param([switch]$Uninstall)
+# -ZipPath/-Tag install a local SoulsOfGreed.zip instead of the GitHub release (developer testing).
+param([switch]$Uninstall, [string]$ZipPath, [string]$Tag = 'local-test')
 
 $ErrorActionPreference = 'Stop'
 $Repo     = 'ahab20xx/Souls-of-Greed'
-$Asset    = 'SoulsOfGreed.zip'
+$AssetName = 'SoulsOfGreed.zip'
 $Dir      = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Backup   = Join-Path $Dir 'backup_souls'
 $Original = Join-Path $Backup 'original'
@@ -219,6 +220,11 @@ if ($Uninstall) {
         }
     }
     Restore-Settings
+    $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Souls of Greed.lnk'
+    if (Test-Path $link) {
+        $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+        if ($target -like "$Dir\*") { Remove-Item $link }
+    }
     $old = Join-Path $Dir 'backup_1.14'
     if ((Test-Path $old) -and (Ask 'Also put the 1.14 game files back (undo the switch to 1.13c)?')) {
         Get-ChildItem $old -File | ForEach-Object { Copy-Item $_.FullName $Dir -Force }
@@ -238,6 +244,10 @@ if (-not (Test-Game113c)) { Convert-To113c }
 Say 'Game version: 1.13c (OK)' 'Green'
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+if ($ZipPath) {
+    $release = [pscustomobject]@{ tag_name = $Tag }
+    $asset = [pscustomobject]@{ size = (Get-Item $ZipPath).Length; browser_download_url = '' }
+} else {
 Say 'Checking GitHub for the newest version...'
 try {
     $release = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'SoulsOfGreed-Setup' } `
@@ -248,8 +258,9 @@ try {
     }
     Stop-Setup "Could not reach GitHub. Check your internet connection and try again.`n($($_.Exception.Message))"
 }
-$asset = $release.assets | Where-Object { $_.name -eq $Asset } | Select-Object -First 1
-if (-not $asset) { Stop-Setup "The newest release ($($release.tag_name)) has no $Asset. Tell the developer." }
+$asset = $release.assets | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
+if (-not $asset) { Stop-Setup "The newest release ($($release.tag_name)) has no $AssetName. Tell the developer." }
+}
 
 $versionFile = Join-Path $Dir 'version.txt'
 $current = if (Test-Path $versionFile) { (Get-Content $versionFile -TotalCount 1).Trim() } else { '' }
@@ -265,10 +276,13 @@ if ($current -eq $release.tag_name -and (Test-Path (Join-Path $Dir 'SoulsMod.dll
 $work = Join-Path $env:TEMP ('SoulsOfGreed_' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $work | Out-Null
 try {
-    $zip = Join-Path $work $Asset
+    $zip = Join-Path $work $AssetName
     Say "Downloading $($release.tag_name) ($([math]::Round($asset.size / 1MB, 1)) MB)..."
-    Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $zip `
-        -Headers @{ 'User-Agent' = 'SoulsOfGreed-Setup' }
+    if ($ZipPath) { Copy-Item $ZipPath $zip }
+    else {
+        Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $zip `
+            -Headers @{ 'User-Agent' = 'SoulsOfGreed-Setup' }
+    }
     $files = Join-Path $work 'files'
     Expand-Archive -Path $zip -DestinationPath $files -Force
 
@@ -281,7 +295,10 @@ try {
         $rel = $_.FullName.Substring($files.Length + 1)
         $to = Join-Path $Dir $rel
         if (Test-Path $to) {
-            if (-not $installed.Contains($rel)) {
+            $same = (Get-FileHash $to).Hash -eq (Get-FileHash $_.FullName).Hash
+            if ($same) {
+                # Already this exact file (for example unzipped here by hand): nothing to back up.
+            } elseif (-not $installed.Contains($rel)) {
                 # A file the mod did not put here: keep the original for uninstall.
                 $keep = Join-Path $Original $rel
                 if (-not (Test-Path $keep)) {

@@ -14,11 +14,22 @@ You need to own **Diablo II** and **Lord of Destruction** (both CD keys, on your
 
 Nothing here changes your normal Diablo II. The mod runs from its own copy of the game folder.
 
+### Everything you'll download
+
+| What | Where | File | Size |
+|---|---|---|---|
+| Diablo II + Lord of Destruction | Your Blizzard account: [account.battle.net/games](https://account.battle.net/games) → Downloads ([Blizzard's guide](https://support.blizzard.com/article/000013867)) | `Downloader_Diablo2_enUS.exe` and `Downloader_Diablo2_Lord_of_Destruction_enUS.exe` | small downloaders |
+| D2SE 2.2.0 (1.13c game files + Glide wrapper) | [GamePressure download page](https://www.gamepressure.com/download.asp?ID=48384) | `D2SE_V2.2.0.exe` | 20.7 MB (21,701,709 bytes) |
+| Project Diablo 2 installer (1.13c Game.exe) | [Direct download](https://storage.googleapis.com/project-diablo-2-website-public/installer/ProjectD2Installer.exe) (from [projectdiablo2.com/download](https://projectdiablo2.com/download)) | `ProjectD2Installer.exe` | 35.6 MB (37,374,204 bytes) |
+| Souls of Greed | [Newest release](https://github.com/ahab20xx/Souls-of-Greed/releases/latest) | `SoulsOfGreed.zip` | about 2 MB |
+
+The sizes are the exact files the developer used, so if yours match, you have the right ones.
+
 ---
 
 ## Step 1. Install the stock game
 
-1. Sign in to your Blizzard account on the Blizzard website and open **Games & Codes** (Classic games). Download the **Diablo II** and **Lord of Destruction** installers. They're called `Downloader_Diablo2_enUS.exe` and `Downloader_Diablo2_Lord_of_Destruction_enUS.exe`.
+1. Go to [account.battle.net/games](https://account.battle.net/games) and sign in. Your **Diablo II** and **Lord of Destruction** keys have to be on your account; if they aren't, add them there first. Scroll to **Downloads** (classic games) and download both installers, for Windows, in English: `Downloader_Diablo2_enUS.exe` and `Downloader_Diablo2_Lord_of_Destruction_enUS.exe`. If anything goes wrong, follow [Blizzard's install guide](https://support.blizzard.com/article/000013867).
 2. Run the **Diablo II** installer first, then the **Lord of Destruction** installer. Enter your keys and choose a full install. Keep the default folder: `C:\Program Files (x86)\Diablo II`.
 3. Start the game once, get to the main menu, and quit. This writes its settings to Windows.
 
@@ -28,7 +39,7 @@ Your game is now 1.14d. That's expected.
 
 D2SE is a free, long-standing mod manager by Seltsamuel. It contains the original, unmodified 1.13c files from Blizzard's patch, plus Sven's Glide wrapper for fullscreen.
 
-1. Search the web for **"D2SE 2.2.0"**. It's hosted on The Phrozen Keep (the Diablo II modding community). Download `D2SE_V2.2.0.exe`.
+1. Open the [GamePressure D2SE 2.2.0 page](https://www.gamepressure.com/download.asp?ID=48384) and click its download button. You get `D2SE_V2.2.0.exe`, 20.7 MB (21,701,709 bytes).
 2. Run it and install it **into your Diablo II folder** (`C:\Program Files (x86)\Diablo II`).
 3. Check that the folder `C:\Program Files (x86)\Diablo II\D2SE\CORES\1.13c` now exists and is full of `.dll` files. It also has `patch_d2.mpq`.
 
@@ -36,7 +47,7 @@ D2SE is a free, long-standing mod manager by Seltsamuel. It contains the origina
 
 D2SE doesn't include the 1.13c `Game.exe` the mod needs. The developer got it from the Project Diablo 2 installer.
 
-1. Go to the official **Project Diablo 2** website (projectdiablo2.com) and download their installer, `ProjectD2Installer.exe`.
+1. Download [`ProjectD2Installer.exe`](https://storage.googleapis.com/project-diablo-2-website-public/installer/ProjectD2Installer.exe) (35.6 MB, 37,374,204 bytes). That's the file behind the Download button on [projectdiablo2.com/download](https://projectdiablo2.com/download).
 2. Run it and let it install into your Diablo II folder. You don't have to play PD2.
 3. Check that `C:\Program Files (x86)\Diablo II\ProjectD2\Game.exe` exists. It's small, about 60 KB.
 
@@ -61,7 +72,7 @@ In your `Souls of Greed` folder:
 
 ## Step 6. Video: Glide fullscreen
 
-The mod is set up for the Glide renderer with Sven's wrapper (`glide3x.dll`, which came with D2SE).
+The mod is set up for the Glide renderer with Sven's wrapper (`glide3x.dll`, which came with D2SE in step 2, so there's nothing extra to download). Its home page is [svenswrapper.de](https://www.svenswrapper.de/english/) if you ever need it.
 
 1. Run `glide-init.exe` in the `Souls of Greed` folder. Set: **windowed off**, **desktop resolution on**, **vsync on**. Click save.
 2. The game has to be told to use Glide (Windows setting `VideoConfig\Render = 3`). The install script sets this, and the three Glide options above, for you.

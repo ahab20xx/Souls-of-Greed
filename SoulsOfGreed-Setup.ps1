@@ -1,0 +1,263 @@
+# Souls of Greed - install, update and uninstall.
+# Started by "Install or Update Souls of Greed.bat" and "Uninstall Souls of Greed.bat".
+# It works on the folder it sits in, which must be a copy of a Diablo II + LoD folder.
+param([switch]$Uninstall)
+
+$ErrorActionPreference = 'Stop'
+$Repo     = 'ahab20xx/Souls-of-Greed'
+$Asset    = 'SoulsOfGreed.zip'
+$Dir      = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Backup   = Join-Path $Dir 'backup_souls'
+$Original = Join-Path $Backup 'original'
+$Listing  = Join-Path $Backup 'installed.txt'
+$RegFile  = Join-Path $Backup 'registry.txt'
+$D2Key    = 'HKCU:\Software\Blizzard Entertainment\Diablo II'
+$VideoKey = "$D2Key\VideoConfig"
+$GlideKey = 'HKCU:\Software\GLIDE3toOpenGL'
+
+function Say($text, $color = 'Gray') { Write-Host $text -ForegroundColor $color }
+function Stop-Setup($text) {
+    Write-Host ''
+    Write-Host $text -ForegroundColor Red
+    Write-Host ''
+    Read-Host 'Press Enter to close'
+    exit 1
+}
+function Ask($question) {
+    $a = Read-Host "$question [Y/N]"
+    return $a -match '^[Yy]'
+}
+
+# The 1.13c Game.exe is a small 61,440-byte loader with version 1.0.13.60.
+# The 1.14 Game.exe is about 3.5 MB with the whole game built in, and the mod cannot hook it.
+function Test-Game113c {
+    $exe = Join-Path $Dir 'Game.exe'
+    if (-not (Test-Path $exe)) { return $false }
+    $i = Get-Item $exe
+    if ($i.Length -ne 61440 -or $i.VersionInfo.FileVersion -ne '1, 0, 13, 60') { return $false }
+    foreach ($f in 'D2Client.dll', 'D2Game.dll', 'D2Common.dll', 'D2Win.dll', 'D2Glide.dll', 'Storm.dll', 'Fog.dll') {
+        if (-not (Test-Path (Join-Path $Dir $f))) { return $false }
+    }
+    return $true
+}
+
+function Find-First($paths) {
+    foreach ($p in $paths) { if ($p -and (Test-Path $p)) { return $p } }
+    return $null
+}
+
+# Turns a 1.14 copy into 1.13c from the player's own D2SE and Project Diablo 2 installs.
+function Convert-To113c {
+    $pf = "${env:ProgramFiles(x86)}\Diablo II"
+    $core = Find-First @("$Dir\D2SE\CORES\1.13c", "$pf\D2SE\CORES\1.13c")
+    $exe  = Find-First @("$Dir\ProjectD2\Game.exe", "$pf\ProjectD2\Game.exe")
+    if (-not $core -or -not $exe) {
+        Stop-Setup ("This folder is not Diablo II 1.13c yet, and I could not find the files to fix it.`n" +
+            $(if (-not $core) { "  Missing: D2SE 2.2.0 (the folder D2SE\CORES\1.13c). See README step 2.`n" } else { '' }) +
+            $(if (-not $exe)  { "  Missing: Project Diablo 2 (the file ProjectD2\Game.exe). See README step 3.`n" } else { '' }) +
+            'Install what is missing, then run this again.')
+    }
+    $exeItem = Get-Item $exe
+    if ($exeItem.Length -ne 61440 -or $exeItem.VersionInfo.FileVersion -ne '1, 0, 13, 60') {
+        Stop-Setup "The Game.exe in $exe is not the 1.13c one. See README step 3."
+    }
+    Say ''
+    Say 'This folder is still Diablo II 1.14. I can switch it to 1.13c using:' 'Yellow'
+    Say "  the game files in $core"
+    Say "  the Game.exe in $exe"
+    Say 'The 1.14 files are moved to the folder backup_1.14 first.'
+    if (-not (Ask 'Switch this folder to 1.13c now?')) { Stop-Setup 'Nothing was changed.' }
+
+    $old = Join-Path $Dir 'backup_1.14'
+    New-Item -ItemType Directory -Force $old | Out-Null
+    foreach ($f in 'Game.exe', 'Diablo II.exe', 'patch_d2.mpq') {
+        $src = Join-Path $Dir $f
+        if ((Test-Path $src) -and -not (Test-Path (Join-Path $old $f))) { Move-Item $src $old }
+    }
+    Get-ChildItem $core -File | Where-Object { $_.Extension -in '.dll', '.mpq' } |
+        ForEach-Object { Copy-Item $_.FullName $Dir -Force }
+    Copy-Item $exe $Dir -Force
+    $launcher = Join-Path (Split-Path $exe) 'Diablo II.exe'
+    if (Test-Path $launcher) { Copy-Item $launcher $Dir -Force }
+    if (-not (Test-Game113c)) { Stop-Setup 'The switch to 1.13c did not work. Send a screenshot of this window to the developer.' }
+    Say 'This folder is now Diablo II 1.13c.' 'Green'
+}
+
+function Save-RegistryValue($key, $name) {
+    $line = "$key|$name|"
+    if ((Test-Path $key) -and ($null -ne (Get-ItemProperty $key -Name $name -ErrorAction SilentlyContinue))) {
+        $line += 'value|' + (Get-ItemProperty $key -Name $name).$name
+    } else { $line += 'none|' }
+    if (Test-Path $RegFile) {
+        if (Select-String -Path $RegFile -SimpleMatch "$key|$name|" -Quiet) { return }   # keep the first, true original
+    }
+    Add-Content -Path $RegFile -Value $line
+}
+function Set-RegistryValue($key, $name, $value, $type) {
+    Save-RegistryValue $key $name
+    if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+    New-ItemProperty -Path $key -Name $name -Value $value -PropertyType $type -Force | Out-Null
+}
+
+function Install-Settings {
+    # Glide renderer (Sven's wrapper from D2SE), fullscreen at desktop resolution with vsync.
+    Set-RegistryValue $VideoKey 'Render' 3 'DWord'
+    Set-RegistryValue $GlideKey 'windowed' 0 'DWord'
+    Set-RegistryValue $GlideKey 'desktopresolution' 1 'DWord'
+    Set-RegistryValue $GlideKey 'vsync' 1 'DWord'
+    # Characters are saved next to the mod's own save files, in this folder's Save.
+    $save = Join-Path $Dir 'Save'
+    New-Item -ItemType Directory -Force $save | Out-Null
+    Set-RegistryValue $D2Key 'Save Path' "$save\" 'String'
+}
+
+function Restore-Settings {
+    if (-not (Test-Path $RegFile)) { return }
+    foreach ($line in Get-Content $RegFile) {
+        $p = $line.Split('|', 4)
+        if ($p.Count -lt 4) { continue }
+        if ($p[2] -eq 'value') {
+            $type = if ($p[1] -eq 'Save Path') { 'String' } else { 'DWord' }
+            if (-not (Test-Path $p[0])) { New-Item -Path $p[0] -Force | Out-Null }
+            New-ItemProperty -Path $p[0] -Name $p[1] -Value $p[3] -PropertyType $type -Force | Out-Null
+        } elseif (Test-Path $p[0]) {
+            Remove-ItemProperty -Path $p[0] -Name $p[1] -ErrorAction SilentlyContinue
+        }
+    }
+    Remove-Item $RegFile
+}
+
+function Assert-GameClosed {
+    while (Get-Process -Name 'Game' -ErrorAction SilentlyContinue) {
+        Say 'Diablo II is running. Save and quit the game first.' 'Yellow'
+        Read-Host 'Press Enter when it is closed'
+    }
+}
+
+function Assert-GameFolder {
+    if (-not (Test-Path (Join-Path $Dir 'd2data.mpq')) -or -not (Test-Path (Join-Path $Dir 'd2exp.mpq'))) {
+        Stop-Setup ("This file has to be inside your Souls of Greed game folder (a copy of your Diablo II folder,`n" +
+                    "with d2data.mpq and d2exp.mpq in it). See README step 4.")
+    }
+    $pf = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
+    foreach ($p in $pf) {
+        if ($Dir.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) {
+            Stop-Setup ("This folder is inside Program Files. Copy your whole Diablo II folder to your Desktop,`n" +
+                        "rename it Souls of Greed, and run this from there. See README step 4.")
+        }
+    }
+}
+
+# ---------------------------------------------------------------- uninstall
+if ($Uninstall) {
+    Say 'Souls of Greed - uninstall' 'Cyan'
+    Assert-GameClosed
+    if (-not (Test-Path $Listing)) { Stop-Setup 'Souls of Greed is not installed in this folder.' }
+    if (-not (Ask 'Remove Souls of Greed from this folder? Your characters in Save are kept.')) { exit 0 }
+    foreach ($rel in Get-Content $Listing) {
+        $f = Join-Path $Dir $rel
+        if (Test-Path $f) { Remove-Item $f -Force }
+    }
+    if (Test-Path $Original) {
+        Get-ChildItem $Original -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($Original.Length + 1)
+            $to = Join-Path $Dir $rel
+            New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+            Copy-Item $_.FullName $to -Force
+        }
+    }
+    Restore-Settings
+    $old = Join-Path $Dir 'backup_1.14'
+    if ((Test-Path $old) -and (Ask 'Also put the 1.14 game files back (undo the switch to 1.13c)?')) {
+        Get-ChildItem $old -File | ForEach-Object { Copy-Item $_.FullName $Dir -Force }
+    }
+    Remove-Item $Listing, (Join-Path $Dir 'version.txt') -ErrorAction SilentlyContinue
+    Say ''
+    Say 'Souls of Greed was removed. You can also just delete this whole folder.' 'Green'
+    Read-Host 'Press Enter to close'
+    exit 0
+}
+
+# ---------------------------------------------------------------- install or update
+Say 'Souls of Greed - install or update' 'Cyan'
+Assert-GameClosed
+Assert-GameFolder
+if (-not (Test-Game113c)) { Convert-To113c }
+Say 'Game version: 1.13c (OK)' 'Green'
+
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Say 'Checking GitHub for the newest version...'
+try {
+    $release = Invoke-RestMethod -UseBasicParsing -Headers @{ 'User-Agent' = 'SoulsOfGreed-Setup' } `
+               -Uri "https://api.github.com/repos/$Repo/releases/latest"
+} catch {
+    if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
+        Stop-Setup "No Souls of Greed release has been published yet. Ask the developer."
+    }
+    Stop-Setup "Could not reach GitHub. Check your internet connection and try again.`n($($_.Exception.Message))"
+}
+$asset = $release.assets | Where-Object { $_.name -eq $Asset } | Select-Object -First 1
+if (-not $asset) { Stop-Setup "The newest release ($($release.tag_name)) has no $Asset. Tell the developer." }
+
+$versionFile = Join-Path $Dir 'version.txt'
+$current = if (Test-Path $versionFile) { (Get-Content $versionFile -TotalCount 1).Trim() } else { '' }
+$firstInstall = -not (Test-Path $Listing)
+if ($current -eq $release.tag_name -and (Test-Path (Join-Path $Dir 'SoulsMod.dll'))) {
+    Install-Settings
+    Say ''
+    Say "You already have the newest version: $current" 'Green'
+    Read-Host 'Press Enter to close'
+    exit 0
+}
+
+$work = Join-Path $env:TEMP ('SoulsOfGreed_' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force $work | Out-Null
+try {
+    $zip = Join-Path $work $Asset
+    Say "Downloading $($release.tag_name) ($([math]::Round($asset.size / 1MB, 1)) MB)..."
+    Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $zip `
+        -Headers @{ 'User-Agent' = 'SoulsOfGreed-Setup' }
+    $files = Join-Path $work 'files'
+    Expand-Archive -Path $zip -DestinationPath $files -Force
+
+    New-Item -ItemType Directory -Force $Backup | Out-Null
+    $previous = Join-Path $Backup ('previous_' + (Get-Date -Format 'yyyy-MM-dd_HHmmss'))
+    $installed = New-Object System.Collections.Generic.List[string]
+    if (Test-Path $Listing) { $installed.AddRange([string[]](Get-Content $Listing)) }
+
+    Get-ChildItem $files -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($files.Length + 1)
+        $to = Join-Path $Dir $rel
+        if (Test-Path $to) {
+            if (-not $installed.Contains($rel)) {
+                # A file the mod did not put here: keep the original for uninstall.
+                $keep = Join-Path $Original $rel
+                if (-not (Test-Path $keep)) {
+                    New-Item -ItemType Directory -Force (Split-Path $keep) | Out-Null
+                    Copy-Item $to $keep
+                }
+            } elseif ($rel -in 'SoulsMod.dll', 'SoulsMod.ini') {
+                # Keep the last build and settings, in case an update needs to be undone.
+                New-Item -ItemType Directory -Force $previous | Out-Null
+                Copy-Item $to (Join-Path $previous $rel)
+            }
+        }
+        New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null
+        Copy-Item $_.FullName $to -Force
+        if (-not $installed.Contains($rel)) { $installed.Add($rel) }
+    }
+    Set-Content -Path $Listing -Value $installed
+    Set-Content -Path $versionFile -Value $release.tag_name
+} finally {
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Install-Settings
+if (-not (Test-Path (Join-Path $Dir 'glide3x.dll'))) {
+    Say 'Note: glide3x.dll (the Glide wrapper from D2SE) is not in this folder. See README step 6.' 'Yellow'
+}
+Say ''
+if ($firstInstall) { Say "Souls of Greed $($release.tag_name) is installed." 'Green' }
+else { Say "Updated from $current to $($release.tag_name)." 'Green' }
+Say 'Start the game with Play Mod.bat. Run this file again whenever there is an update.'
+Read-Host 'Press Enter to close'

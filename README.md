@@ -20,11 +20,11 @@ Souls of Greed runs from its **own copy** of Diablo II on your Desktop. Your nor
    - switches this copy to patch 1.13c, using the original 1.13c files from your Project Diablo 2 (or D2SE) folder. Every file is checked, so a modded file is never used. The old 1.14 files go into `backup_1.14`.
    - installs the newest Souls of Greed,
    - sets up Glide fullscreen and puts a **Souls of Greed** shortcut on your Desktop.
-5. Play with the **Souls of Greed** shortcut (or `Play Souls of Greed.bat` in the folder). Leave the small black window open while you play. It closes by itself when you quit.
+5. Play with the **Souls of Greed** shortcut (or `Start Souls of Greed.bat` in the folder). Leave the small black window open while you play. It closes by itself when you quit.
 
 ## Updating
 
-Run **`Install or Update Souls of Greed.bat`** again. It only downloads the new mod files.
+Close the game and run **`Souls of Greed Updater.bat`**. It downloads the newest mod files and refreshes the Desktop shortcut.
 
 ## Removing
 

@@ -1,38 +1,22 @@
 # Souls of Greed
 
-A Souls-like mod for classic **Diablo II: Lord of Destruction 1.13c**, where gold is your experience.
+A Souls-like mod for classic **Diablo II: Lord of Destruction**, where gold is your experience.
 
-Souls of Greed runs from its **own copy** of Diablo II on your Desktop. Your normal Diablo II and Project Diablo 2 are never changed.
+## Install
 
-## What you need
+1. Have **Diablo II + Lord of Destruction** and **[Project Diablo 2](https://projectdiablo2.com/download)** installed. You don't have to play Project Diablo 2; the mod needs the original 1.13c game files that come with it.
+2. Download **[SoulsOfGreedSetup.bat](https://github.com/ahab20xx/Souls-of-Greed/releases/latest/download/SoulsOfGreedSetup.bat)** and double-click it. If Windows shows a blue warning, click **More info**, then **Run anyway**.
+3. Press **Y**. When it says **WORKING**, you're done. Play with the **Souls of Greed** shortcut on your Desktop.
 
-- **Diablo II + Lord of Destruction**, installed from your Blizzard account.
-- **Project Diablo 2**, installed into that same Diablo II folder (most people already have it). Its `ProjectD2` folder has the original patch 1.13c files the mod needs. You don't have to play PD2.
-  - Don't have it? Get it at [projectdiablo2.com/download](https://projectdiablo2.com/download).
-  - D2SE 2.2.0 installed into your Diablo II folder also works instead.
+If something is missing, setup tells you what it is before it changes anything. If it asks you to send a report, send **Souls of Greed Report.txt** from your Desktop.
 
-## Install (about 10 minutes)
+## Update
 
-1. **Copy your whole Diablo II folder** (usually `C:\Program Files (x86)\Diablo II`) and paste it on your **Desktop**. Rename the copy to **`Souls of Greed`**. Copy it, don't move it.
-2. Download **`SoulsOfGreed.zip`** from the [newest release](https://github.com/ahab20xx/Souls-of-Greed/releases/latest).
-3. Unzip it **into** your `Souls of Greed` folder. If Windows asks about files that already exist, choose **Replace the files in the destination**.
-4. Double-click **`Install or Update Souls of Greed.bat`** and answer **Y** to its questions. It:
-   - switches this copy to patch 1.13c, using the original 1.13c files from your Project Diablo 2 (or D2SE) folder. Every file is checked, so a modded file is never used. The old 1.14 files go into `backup_1.14`.
-   - installs the newest Souls of Greed,
-   - sets up Glide fullscreen and puts a **Souls of Greed** shortcut on your Desktop.
-5. Play with the **Souls of Greed** shortcut (or `Start Souls of Greed.bat` in the folder). Leave the small black window open while you play. It closes by itself when you quit.
+Close the game and run **SoulsOfGreedSetup.bat** again.
 
-## Updating
+## Good to know
 
-Close the game and run **`Souls of Greed Updater.bat`**. It downloads the newest mod files and refreshes the Desktop shortcut.
-
-## Removing
-
-Run **`Uninstall Souls of Greed.bat`**, or just delete the `Souls of Greed` folder.
-
-## Notes
-
-- **Co-op:** use **Multiplayer → TCP/IP**. Don't use Battle.net from this folder.
-- Your Souls of Greed characters are saved in `Souls of Greed\Save`. While the mod runs, the game is pointed at that folder, and your normal save setting is put back when you quit, so your other characters are never mixed in.
-- If you changed `SoulsMod.ini`, an update replaces it. Your old one is kept in `backup_souls\previous_<date>`.
-- If something goes wrong, send the developer a screenshot of the black window and the `SoulsMod.log` file from the folder.
+- **Co-op:** use **Multiplayer**, then **TCP/IP**. Everyone needs the same version.
+- **Your other games:** the mod has its own folder, `Souls of Greed` on your Desktop. Your Diablo II and Project Diablo 2 files are not changed.
+- **While playing:** leave the small black window open. It closes by itself when you quit.
+- **Characters** are in `Souls of Greed\Save`. To remove the mod, copy that folder somewhere safe if you want to keep them, then delete the `Souls of Greed` folder and the shortcut.

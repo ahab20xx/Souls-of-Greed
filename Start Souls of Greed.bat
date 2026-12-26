@@ -10,24 +10,17 @@ set "GLKEY=HKCU\Software\GLIDE3toOpenGL"
 
 for %%F in (SoulsLauncher.exe SoulsMod.dll Game.exe D2Glide.dll glide3x.dll d2data.mpq) do if not exist "%%F" (
   echo %%F is missing. Put this file inside the d2 folder and run it again.
-  >>"%REP%" echo MISSING %%F
-  pause
+  >>"%REP%" echo RESULT: missing %%F
+  if not defined SOG_SETUP pause
   exit /b 1
 )
 if not exist "Save" mkdir "Save"
-
-rem Once: give the Desktop shortcut its icon, and replace an older updater on the Desktop
-if exist "icon_done.txt" goto icondone
-if not exist "Souls of Greed.ico" goto icondone
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop'); $l=Join-Path $d 'Souls of Greed.lnk'; if(Test-Path $l){ $s=(New-Object -ComObject WScript.Shell).CreateShortcut($l); if($s.TargetPath -like '*Start Souls of Greed.bat'){ $s.IconLocation=(Join-Path (Get-Location) 'Souls of Greed.ico')+',0'; $s.Save() } }; $n='Souls of Greed Updater.bat'; $u=Join-Path $d $n; if((Test-Path $u) -and (Test-Path $n)){ Copy-Item $n $u -Force }" >nul 2>&1
->"icon_done.txt" echo The Desktop shortcut icon was set.
-:icondone
 
 rem Close leftovers from earlier tries, so they cannot block this one
 taskkill /f /im Game.exe >nul 2>&1
 taskkill /f /im glide-init.exe >nul 2>&1
 
-rem Same Glide settings as Play Souls of Greed.bat
+rem Glide settings: fullscreen, the picture fills the monitor
 reg add "%GLKEY%" /v windowed /t REG_DWORD /d 0 /f >nul
 reg add "%GLKEY%" /v desktopresolution /t REG_DWORD /d 1 /f >nul
 reg add "%GLKEY%" /v vsync /t REG_DWORD /d 1 /f >nul
@@ -66,6 +59,9 @@ set "__COMPAT_LAYER="
 call :restore
 >>"%REP%" echo --- Windows blocks and errors, last 10 minutes
 powershell -NoProfile -Command "$t=(Get-Date).AddMinutes(-10); foreach($l in 'Microsoft-Windows-CodeIntegrity/Operational','Application','Microsoft-Windows-Windows Defender/Operational'){ Get-WinEvent -FilterHashtable @{LogName=$l;StartTime=$t} -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Souls|Game\.exe|glide' } | Select-Object -First 5 | ForEach-Object { '{0} {1} {2}' -f $_.TimeCreated,$_.Id,($_.Message -replace '\s+',' ') } }" >>"%REP%" 2>&1
+>>"%REP%" echo RESULT: did not start
+rem SoulsOfGreedSetup.bat shows its own message
+if defined SOG_SETUP exit /b 1
 echo.
 echo It still did not start. Send the file PlayReport.txt from this folder.
 echo If any message popped up, write down what it said too.

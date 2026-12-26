@@ -310,12 +310,12 @@ try {
         Remove-Item -LiteralPath $play -Force -ErrorAction SilentlyContinue
         $env:SOG_SETUP = '1'                                  # the launcher then leaves the messages to this window
         Start-Process -FilePath $start -WorkingDirectory $dir
-        $result = ''
+        $result = ''                                          # capitals matter below: the launcher also writes "start result: 0"
         for ($i = 0; $i -lt 60 -and -not $result; $i++) {
             Start-Sleep -Seconds 2
             $text = ''
             try { if (Test-Path -LiteralPath $play) { $text = (Get-Content -LiteralPath $play -ErrorAction Stop) -join "`n" } } catch { }
-            if ($text -match 'RESULT: (.+)') { $result = $Matches[1].Trim() }
+            if ($text -cmatch '(?m)^RESULT: (.+)$') { $result = $Matches[1].Trim() }
         }
         if ($result -ne 'game is running') { throw 'Everything is installed, but the game did not start.' }
         $last = ($text -split '--- Try ')[-1]

@@ -275,6 +275,13 @@ try {
             Copy-Item -LiteralPath $f.FullName -Destination $to -Force
         }
         # Files from an older version that this version no longer has (old setup files too) go to the backup.
+        # A folder copied from the main PC also has the mod maker's tools and maybe old data files. Update Plugin.bat
+        # with a leftover SoulsMod_new.dll would put an old mod back, and old data files would not match in co-op.
+        $before += 'SoulsMod_new.dll', 'Update Plugin.bat', 'Test Build.bat', 'Check Test.bat', 'Play Mod.bat', 'Fix Tables.bat', 'Extract Art.bat', 'Extract Tables.bat', 'Extract Weapons.bat'
+        $data = Join-Path $dir 'data'
+        if (Test-Path -LiteralPath $data) {
+            $before += @(Get-ChildItem -LiteralPath $data -Recurse | Where-Object { -not $_.PSIsContainer } | ForEach-Object { $_.FullName.Substring($dir.Length + 1) })
+        }
         foreach ($name in $before) {
             if (-not $name -or $names -contains $name -or @($known.Keys) -contains $name -or -not (Has $dir $name)) { continue }
             $b = Join-Path $keep $name

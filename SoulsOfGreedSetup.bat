@@ -83,6 +83,26 @@ function Find-Diablo {
     }
     return $null
 }
+# What changed since the version this PC had (WHATS_NEW.txt, newest first, one "## v2026.12.28.0500" per version).
+function Show-News($had) {
+    $file = Join-Path $dir 'WHATS_NEW.txt'
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    $shown = 0
+    $on = $false
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        if ($line -match '^##\s*(\S+)') {
+            $v = $Matches[1]
+            # a version that is not from GitHub (a test) can't be compared: then only the newest
+            $on = $shown -lt 8 -and ($shown -eq 0 -or ($had -match '^v\d' -and [string]::CompareOrdinal($v, $had) -gt 0))
+            if ($on) {
+                if ($shown -eq 0) { Write-Host ''; Write-Host "WHAT'S NEW" -ForegroundColor Yellow }
+                else { Write-Host ''; Write-Host "Also new, from $v" -ForegroundColor Yellow }
+                $shown++
+            }
+        } elseif ($on -and $line.Trim()) { Write-Host "  $line" -ForegroundColor White }
+    }
+    if ($shown) { Write-Host ''; Write-Host 'You can read this again in WHATS_NEW.txt in your Souls of Greed folder.' }
+}
 function Save-Report {
     try {
         $out = @("Souls of Greed setup report, $(Get-Date)", "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion)", '') + $log
@@ -329,11 +349,16 @@ try {
         if ($last -match 'the mod never loaded') { throw 'The game started, but the Souls of Greed mod did not load.' }
         Good 'WORKING. The game started with the mod.'
     }
-    if ($needMod) { [IO.File]::WriteAllText($verFile, $tag) }
+    if ($needMod) {
+        [IO.File]::WriteAllText($verFile, $tag)
+        # The setup file someone keeps in Downloads gets the newest version too.
+        $newest = Join-Path $dir 'SoulsOfGreedSetup.bat'
+        try { if ((Test-Path -LiteralPath $newest) -and (Hash $newest) -ne (Hash $env:SOG_BAT)) { Copy-Item -LiteralPath $newest -Destination $env:SOG_BAT -Force } } catch { }
+    }
 
     Say ''
     if ($isNew) { Say 'ALL DONE. Play with the Souls of Greed shortcut on the Desktop.' 'Green' }
-    elseif ($needMod) { Say "ALL DONE. Updated to $tag." 'Green' }
+    elseif ($needMod) { Say "ALL DONE. Updated to $tag." 'Green'; if ($now -ne $tag) { Show-News $now } }
     else { Say "You already have the newest version: $tag" 'Green' }
     Say 'For updates, run SoulsOfGreedSetup.bat again.'
     Remove-Item -LiteralPath $reportFile -Force -ErrorAction SilentlyContinue

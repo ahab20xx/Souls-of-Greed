@@ -12,7 +12,7 @@ If something is missing, setup tells you what it is before it changes anything. 
 
 ## Update
 
-Close the game and run **SoulsOfGreedSetup.bat** again.
+Close the game and run **SoulsOfGreedSetup.bat** again. It shows what is new when it is done.
 
 ## Good to know
 
